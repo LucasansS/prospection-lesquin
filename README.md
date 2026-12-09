@@ -15,28 +15,30 @@ l’iPhone (IndexedDB).
 | `streets.js` | Les 136 voies de Lesquin, leurs 3 258 numéros et leurs positions GPS (Base Adresse Nationale, révision du 03/11/2026) |
 | `manifest.json` | Manifeste PWA (nom, icônes, mode plein écran) |
 | `service-worker.js` | Mise en cache complète pour le fonctionnement hors connexion |
-| `icons/` | Icône écran d’accueil iOS (180×180), icônes 192 et 512 |
-| `fonts/` | Police Plus Jakarta Sans embarquée (aucun appel à Internet) |
-| `vendor/` | Leaflet 1.9.4 (affichage de la carte), embarqué |
+| `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `favicon-32.png` | Icônes (écran d’accueil iOS 180×180) |
+| `plus-jakarta-sans-*.woff2` | Police embarquée (aucun appel à Internet) |
+| `leaflet.js`, `leaflet.css` | Leaflet 1.9.4 (affichage de la carte), embarqué |
+| `geo.js` | Tracé des rues de Lesquin (© OpenStreetMap, ODbL) pour la carte hors connexion |
 | `google-apps-script.gs` | Script à coller dans votre feuille Google pour l’envoi des prospects |
 
 ## Héberger gratuitement en HTTPS avec GitHub Pages
 
-1. Créez un compte gratuit sur <https://github.com> (si vous n’en avez pas).
-2. Cliquez sur **New repository** (bouton vert « New »).
-   - Nom : `prospection-lesquin`
-   - Visibilité : **Public** (obligatoire pour GitHub Pages gratuit ; seuls les
-     fichiers de l’application sont publics, **jamais vos données**, qui restent dans l’iPhone).
-   - Cliquez sur **Create repository**.
-3. Sur la page du dépôt, cliquez sur **uploading an existing file**.
-4. Faites glisser **tout le contenu** de ce dossier (les fichiers `index.html`,
-   `app.js`… et les dossiers `icons` et `fonts`) – pas le dossier lui-même.
-   Cliquez sur **Commit changes**.
-5. Allez dans **Settings → Pages**.
-   - Source : **Deploy from a branch**
-   - Branch : **main** / dossier **/(root)** → **Save**.
-6. Patientez 1 à 2 minutes. L’adresse apparaît en haut de la page Pages :
-   `https://VOTRE-PSEUDO.github.io/prospection-lesquin/` (HTTPS automatique).
+⚠️ Deux pièges fréquents :
+- **github.com/… n’est pas l’application** : c’est la page qui montre vos fichiers de code.
+  L’application est à l’adresse **https://VOTRE-PSEUDO.github.io/prospection-lesquin/**.
+- **`index.html` doit être à la racine du dépôt**, pas dans un sous-dossier.
+  Sur la page du dépôt, vous devez voir directement `index.html`, `app.js`, `icons`…
+
+1. Créez un compte gratuit sur <https://github.com>.
+2. **New repository** → nom `prospection-lesquin` → **Public** (seuls les fichiers de
+   l’application sont publics, **jamais vos données**, qui restent dans l’iPhone) → **Create repository**.
+3. Sur un **ordinateur** (Safari sur iPhone ne permet pas d’envoyer des dossiers) :
+   décompressez `prospection-lesquin.zip`, ouvrez le dossier obtenu, sélectionnez **tous les fichiers** (il n’y a aucun sous-dossier) et glissez-le sur **uploading an existing file**.
+   → **Commit changes**.
+4. **Settings → Pages** → Source : **Deploy from a branch** → Branch **main** / **/(root)** → **Save**.
+5. Attendez 1 à 2 minutes puis rechargez **Settings → Pages** : un bandeau
+   « Your site is live at https://VOTRE-PSEUDO.github.io/prospection-lesquin/ » apparaît,
+   avec un bouton **Visit site**. C’est cette adresse qu’il faut ouvrir dans Safari sur l’iPhone.
 
 ### Publier une mise à jour plus tard
 Remplacez les fichiers modifiés sur GitHub, puis dans `service-worker.js`

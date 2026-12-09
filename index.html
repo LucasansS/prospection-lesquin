@@ -12,9 +12,9 @@
   <meta name="apple-mobile-web-app-title" content="Prospection">
   <meta name="format-detection" content="telephone=no">
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="icons/favicon-32.png">
-  <link rel="stylesheet" href="vendor/leaflet.css">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon-32.png">
+  <link rel="stylesheet" href="leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -35,6 +35,10 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
       <span>Carte</span>
     </a>
+    <a href="#/prospects" class="tab" data-tab="prospects" data-testid="nav-prospects">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.7.8 2.8 2.5 3.1 5.2"/></svg>
+      <span>Prospects</span>
+    </a>
     <a href="#/stats" class="tab" data-tab="stats" data-testid="nav-stats">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/></svg>
       <span>Stats</span>
@@ -49,8 +53,9 @@
   <div id="toast" class="toast" role="status" data-testid="toast"></div>
   <input type="file" id="restore-input" accept="application/json,.json" hidden data-testid="restore-file-input">
 
-  <script src="vendor/leaflet.js"></script>
+  <script src="leaflet.js"></script>
   <script src="streets.js"></script>
+  <script src="geo.js"></script>
   <script src="db.js"></script>
   <script src="app.js"></script>
 </body>
