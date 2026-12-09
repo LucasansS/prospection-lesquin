@@ -6,7 +6,7 @@
  * Copiez le lien qui se termine par /exec dans l'application (Mes données > Google Sheets).
  */
 const NOM_ONGLET = 'Prospects';
-const ENTETES = ['ID', 'Créé le', 'Rue', 'Secteur', 'Numéro', 'Nom', 'Prénom', 'Téléphone', 'Mail', 'Description', 'Statut de l\'adresse', 'Envoyé le'];
+const ENTETES = ['ID', 'Créé le', 'Rue', 'Secteur', 'Numéro', 'Nom', 'Prénom', 'Téléphone', 'Mail', 'Description', 'Statut de l\'adresse', 'Envoyé le', 'Catégorie'];
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -24,7 +24,7 @@ function doPost(e) {
     const connus = new Set(last > 1 ? sh.getRange(2, 1, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : []);
     const envoye = Utilities.formatDate(new Date(), 'Europe/Paris', 'dd/MM/yyyy HH:mm');
     const lignes = (data.rows || []).filter(function (r) { return r.id && !connus.has(String(r.id)); }).map(function (r) {
-      return [r.id, r.cree_le, r.rue, r.secteur, r.numero, r.nom, r.prenom, r.telephone, r.mail, r.description, r.statut, envoye].map(function (v) { return v == null ? '' : String(v); });
+      return [r.id, r.cree_le, r.rue, r.secteur, r.numero, r.nom, r.prenom, r.telephone, r.mail, r.description, r.statut, envoye, r.categorie].map(function (v) { return v == null ? '' : String(v); });
     });
     if (lignes.length) {
       const plage = sh.getRange(sh.getLastRow() + 1, 1, lignes.length, ENTETES.length);

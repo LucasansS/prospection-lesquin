@@ -2,8 +2,8 @@
 (function () {
   'use strict';
   const DB_NAME = 'prospection-lesquin';
-  const DB_VERSION = 1;
-  const STORES = ['streets', 'addresses', 'prospects', 'visits', 'meta'];
+  const DB_VERSION = 2;
+  const STORES = ['streets', 'addresses', 'prospects', 'visits', 'meta', 'communes'];
   let db = null;
 
   function open() {
@@ -17,6 +17,7 @@
         if (!d.objectStoreNames.contains('prospects')) d.createObjectStore('prospects', { keyPath: 'id' }).createIndex('addressId', 'addressId');
         if (!d.objectStoreNames.contains('visits')) d.createObjectStore('visits', { keyPath: 'id' }).createIndex('addressId', 'addressId');
         if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'key' });
+        if (!d.objectStoreNames.contains('communes')) d.createObjectStore('communes', { keyPath: 'code' });
       };
       req.onsuccess = () => { db = req.result; resolve(db); };
       req.onerror = () => reject(req.error);

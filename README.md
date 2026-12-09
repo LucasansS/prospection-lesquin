@@ -1,4 +1,4 @@
-# Prospection Lesquin – PWA iPhone
+# Prospection – PWA iPhone (Lesquin + communes au choix)
 
 Application web progressive (PWA) de prospection immobilière pour Lesquin (59810).
 100 % hors connexion, sans compte, sans serveur de données : tout est stocké dans
@@ -75,7 +75,13 @@ s’ouvrent directement dans Excel en français : adresses/prospects et historiq
 - **+ Prospect** : numéro obligatoire, nom, prénom, téléphone, mail, description ; date automatique.
   Plusieurs prospects peuvent être rattachés au même numéro.
 - **BaL** : flyer déposé en boîte aux lettres (une personne absente qui reçoit un flyer = BaL ; pas de statut NRP).
-- **− Résultat** : **PI** (pas intéressé) ou **Absent** (passage sans dépôt de flyer).
+- **− Pas d’info** : **PI** (ne vend pas / pas intéressé) ou **Pas d’info** (aucune information donnée).
+- Chaque fiche est classée **Prospect** ou **Informations foyer** (choix en haut du formulaire).
+- **Rue faite** : cochez la case sur la page de la rue quand vous l’avez terminée. La rue se colore
+  sur la carte et dans la liste : **rouge** moins de 4 mois, **orange** de 4 à 8 mois (attendre encore),
+  **vert** à partir de 8 mois (vous pouvez y retourner). « Refaite aujourd’hui » remet le compteur à zéro.
+- Secteurs : 1 Gare / Centre-ville, 2 Centre ouest, 3 Parc Enchemont / Motte, 4 Lac, 5 Quartier des Arts, 6 Périphérie, 7 CRT.
+- Onglet **Prospects** : toutes les fiches et adresses, recherche, filtre par catégorie et statut, tri **+ récent** ou **A → Z**.
 - Une adresse = rue + numéro (pas de doublon). Chaque passage est ajouté à l’historique, rien n’est écrasé.
 - Le statut **PI reste affiché** (« ne plus prospecter ») même après un nouveau passage, jusqu’à ce que vous
   touchiez **Retirer le PI** sur la fiche de l’adresse.
@@ -85,7 +91,8 @@ s’ouvrent directement dans Excel en français : adresses/prospects et historiq
 ## Carte des passages
 
 Onglet **Carte** : chaque numéro de Lesquin est un point à sa position officielle (BAN).
-Gris = non visité, vert = prospect, bleu = BaL, orange = absent, rouge = PI.
+Maisons : gris = non visité, vert = prospect, bleu = BaL, orange = pas d’info, rouge = PI.
+Rues : couleur selon la date où vous les avez cochées « faites » (voir ci-dessus).
 Touchez un point pour voir le statut et la date, enregistrer un **BaL** ou un **Absent**
 en un geste, ou ouvrir la fiche. **Ma position** centre la carte sur vous (GPS, fonctionne
 hors connexion ; autorisez la localisation pour Safari dans Réglages).
@@ -115,3 +122,22 @@ vert sur l’écran Rues). Les prospects sont ajoutés à la suite dans l’ongl
 la feuille. Ceux déjà envoyés ne sont jamais renvoyés (le script ignore aussi tout doublon) ;
 les modifications faites après l’envoi ne sont pas reportées. Sans connexion, rien n’est perdu :
 renvoyez plus tard. Gardez le lien privé : il permet d’ajouter des lignes à votre feuille.
+
+## Version collègues : communes et secteurs personnalisés
+
+- **Au premier lancement**, l’application demande de choisir **1 à 4 communes** (recherche par nom
+  ou code postal). Lesquin est intégrée ; les autres communes sont téléchargées une seule fois
+  (rues, numéros et positions depuis la Base Adresse Nationale, tracé des rues depuis OpenStreetMap ;
+  si OpenStreetMap ne répond pas, un tracé approximatif est calculé à partir des numéros).
+  Comptez 30 secondes à 2 minutes par commune, en Wi‑Fi de préférence.
+- **Données → Mes communes** : ajouter ou retirer une commune (les adresses enregistrées sont conservées).
+- **Données → Mes secteurs** : renommer, ajouter, supprimer ses secteurs librement.
+- Chaque collègue installe l’application sur son propre iPhone : les données de chacun restent sur son téléphone.
+  Une seule adresse GitHub Pages suffit pour toute l’équipe.
+
+## Rappel Google Agenda
+
+Dans le formulaire d’une fiche (création ou modification) : choisissez **+1 semaine / +1 mois / +3 mois /
++6 mois** ou une date précise, l’heure, puis **Ajouter le rappel dans Google Agenda**. Google Agenda s’ouvre
+avec le titre, l’adresse, le téléphone et vos notes déjà remplis : il suffit d’enregistrer.
+La date du rappel est aussi notée sur la fiche et dans l’onglet Prospects.

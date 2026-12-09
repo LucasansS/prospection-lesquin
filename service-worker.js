@@ -1,10 +1,10 @@
 /* Service Worker - Prospection Lesquin
    Met en cache toute l'application pour un fonctionnement 100 % hors connexion.
    Pour publier une mise à jour : modifier les fichiers puis incrémenter CACHE_VERSION. */
-const CACHE_VERSION = 'prospection-lesquin-v1.2.1';
+const CACHE_VERSION = 'prospection-lesquin-v2.0.1';
 const TILE_CACHE = 'prospection-lesquin-tuiles';
 const TILE_HOST = 'tile.openstreetmap.org';
-const CORE = ['index.html', 'styles.css', 'app.js', 'db.js', 'streets.js', 'geo.js', 'leaflet.js', 'leaflet.css'];
+const CORE = ['index.html', 'styles.css', 'app.js', 'db.js', 'streets.js', 'geo.js', 'communes.js', 'leaflet.js', 'leaflet.css'];
 const ASSETS = [
   'index.html',
   'styles.css',
@@ -12,6 +12,7 @@ const ASSETS = [
   'db.js',
   'streets.js',
   'geo.js',
+  'communes.js',
   'manifest.json',
   'leaflet.js',
   'leaflet.css',

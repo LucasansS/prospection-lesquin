@@ -366,3 +366,30 @@ textarea.input { min-height: 96px; resize: vertical; }
 .rc-desc { font-size: 13px; color: var(--ink-2); margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rc-date { font-size: 12px; color: var(--ink-2); margin-top: 6px; font-weight: 600; }
 .map .leaflet-tile-pane { filter: grayscale(1) contrast(.85) brightness(1.08); opacity: .7; }
+
+/* ---------- v1.3 : rue faite, catégories, tri ---------- */
+.done-green { --rc: #16a34a; --rcink: #14532d; }
+.done-orange { --rc: #f59e0b; --rcink: #78350f; }
+.done-red { --rc: #dc2626; --rcink: #7f1d1d; }
+.done-none { --rc: var(--line); --rcink: var(--ink-2); }
+.done-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); border-left: 6px solid var(--rc); }
+.done-check { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 800; font-size: 16px; cursor: pointer; }
+.done-check input { width: 26px; height: 26px; accent-color: var(--ink); margin: 0; }
+.done-text { flex: 1 1 180px; font-size: 13px; font-weight: 700; color: var(--rcink); }
+.field-lbl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+.cat-tag { display: inline-block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; margin-bottom: 4px; }
+.cat-prospect { background: var(--st-prospect-bg); color: var(--st-prospect-ink); }
+.cat-foyer { background: #ede9fe; color: #4c1d95; }
+.pl-tools { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.sort-select { flex: 0 0 auto; width: auto; min-height: 40px; padding: 6px 34px 6px 12px; font-size: 14px; font-weight: 700; }
+select.input.sort-select { width: auto; flex: 0 0 auto; }
+.pl-tools .chips { min-width: 0; overflow-x: auto; }
+
+/* ---------- v2 : communes, secteurs, rappels ---------- */
+.commune-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.commune-row:first-child { border-top: none; }
+.sector-row { display: flex; gap: 8px; align-items: center; }
+.sector-row .input { flex: 1; min-height: 46px; font-size: 16px; }
+.rem-row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.btn-cal { border-color: #c4b5fd; background: #f5f3ff; color: #4c1d95; }
+.reminder { padding: 12px; border: 1px dashed #c4b5fd; border-radius: var(--r-md); background: #fbfaff; }
