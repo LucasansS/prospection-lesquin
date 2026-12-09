@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
   const SECTORS = {
     1: 'Gare / Centre-ville',
     2: 'Centre ouest',
@@ -87,6 +87,7 @@
     group: localStorage.getItem('pl.group') === '1',
     streetFilter: 'all',
     mapFilter: 'all',
+    plTab: 'prospects', plSearch: '', plFilter: 'all',
     lastStreet: localStorage.getItem('pl.lastStreet') || ''
   };
   let SHEET = null;
@@ -160,8 +161,9 @@
     const v = Object.assign({ id: uid(), addressId: a.id, streetId, number, type, date: new Date().toISOString() }, extra || {});
     const addr = Object.assign({}, a);
     if (type === 'pi') addr.piLocked = true;
-    await DB.write([{ store: 'addresses', value: addr }, { store: 'visits', value: v }]);
+    // État mémoire mis à jour avant l'écriture : deux passages rapides voient toujours le dernier état
     S.addresses.set(addr.id, addr); S.visits.set(v.id, v); derive();
+    await DB.write([{ store: 'addresses', value: addr }, { store: 'visits', value: v }]);
     return v;
   }
 
@@ -280,6 +282,7 @@
     if (h.startsWith('/adresse/')) return { name: 'address', id: h.slice(9) };
     if (h === '/carte') return { name: 'map' };
     if (h.startsWith('/carte/')) return { name: 'map', id: h.slice(7) };
+    if (h === '/prospects') return { name: 'prospects' };
     if (h === '/stats') return { name: 'stats' };
     if (h === '/donnees') return { name: 'data' };
     return { name: 'home' };
@@ -295,6 +298,7 @@
     if (r.name === 'street') { renderStreet(r.id); }
     else if (r.name === 'address') { renderAddress(r.id); tab = 'street'; }
     else if (r.name === 'map') renderMap(r.id);
+    else if (r.name === 'prospects') renderProspects();
     else if (r.name === 'stats') renderStats();
     else if (r.name === 'data') renderData();
     else { renderHome(); }
@@ -797,11 +801,13 @@
   }
 
   /* ================= Écran : Carte ================= */
-  let MAP = null, MARKERS = null, ME = null;
+  let MAP = null, LAYERS = null, ME = null, RENDERER = null;
   const MAP_COLORS = { prospect: '#15803d', bal: '#0369a1', absent: '#d97706', pi: '#b91c1c', none: '#94a3b8' };
+  const REC_COLORS = { 'rec-fresh': '#16a34a', 'rec-recent': '#f59e0b', 'rec-old': '#dc2626', 'rec-never': '#64748b' };
   const LESQUIN_CENTER = [50.5885, 3.1135];
+  const GEO = window.GEO || { streets: {}, base: [] };
 
-  function destroyMap() { if (MAP) { MAP.remove(); MAP = null; MARKERS = null; ME = null; window.__prospectionMap = null; } }
+  function destroyMap() { if (MAP) { MAP.remove(); MAP = null; LAYERS = null; ME = null; RENDERER = null; window.__prospectionMap = null; } }
 
   function renderMap(sid) {
     const s = sid ? S.streets.get(sid) : null;
@@ -810,35 +816,84 @@
       '<header class="topbar"><div class="map-tools">' +
       (s ? '<a class="back" href="#/rue/' + encodeURIComponent(sid) + '" data-testid="map-back-button">' + ICON.back + esc(shortName(s.name)) + '</a>' : '<div><p class="eyebrow">Lesquin 59810</p><h1>Carte des passages</h1></div>') +
       '<button class="btn btn-sm btn-dark" data-act="map-locate" data-testid="map-locate-button">◎ Ma position</button></div>' +
-      '<div class="chips" role="group" aria-label="Filtrer la carte">' +
+      '<div class="map-legend" data-testid="map-legend"><span class="ml-title">Rues :</span>' +
+      '<span><i style="background:' + REC_COLORS['rec-fresh'] + '"></i>&lt; 7 j</span>' +
+      '<span><i style="background:' + REC_COLORS['rec-recent'] + '"></i>7–30 j</span>' +
+      '<span><i style="background:' + REC_COLORS['rec-old'] + '"></i>&gt; 30 j</span>' +
+      '<span><i style="background:' + REC_COLORS['rec-never'] + '"></i>Jamais</span></div>' +
+      '<div class="chips" role="group" aria-label="Filtrer les maisons">' +
       filters.map((f) => '<button class="chip' + (UI.mapFilter === f[0] ? ' on' : '') + '" data-act="map-filter" data-v="' + f[0] + '" data-testid="map-filter-' + f[0] + '">' + (f[2] ? '<span class="dot ' + f[2] + '"></span>' : '') + f[1] + '</button>').join('') +
       '</div></header>' +
       '<div id="map" class="map" data-testid="passages-map"></div>' +
       '<p class="note" id="map-note" data-testid="map-note"></p>';
-    if (!window.L) { $('#map').innerHTML = '<div class="empty"><b>Carte indisponible</b></div>'; return; }
-    MAP = L.map('map', { preferCanvas: true, zoomControl: true, tap: true }).setView(LESQUIN_CENTER, 15);
+    if (!window.L) {
+      $('#map').innerHTML = '<div class="empty" data-testid="map-unavailable"><b>Carte indisponible</b>Le fichier leaflet.js est absent : vérifiez qu’il a bien été envoyé avec les autres fichiers.</div>';
+      return;
+    }
+    MAP = L.map('map', { preferCanvas: true, zoomControl: true, minZoom: 13, maxZoom: 19 }).setView(LESQUIN_CENTER, 15);
     window.__prospectionMap = MAP; // utile pour les tests automatisés
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, crossOrigin: true,
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    RENDERER = L.canvas({ tolerance: 10 });
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, crossOrigin: true, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(MAP);
-    MARKERS = L.layerGroup().addTo(MAP);
+    let tileErrors = 0;
+    tiles.on('tileerror', () => { tileErrors++; if (tileErrors === 2) mapNote(); });
+    LAYERS = { base: L.layerGroup().addTo(MAP), streets: L.layerGroup().addTo(MAP), dots: L.layerGroup().addTo(MAP) };
+    LAYERS.tileErrors = () => tileErrors;
+    GEO.base.forEach((b) => L.polyline(b[1], { color: '#94a3b8', weight: b[0] ? 4 : 2.5, opacity: 0.55, interactive: false, renderer: RENDERER }).addTo(LAYERS.base));
     // Leaflet bloque la propagation des clics dans les bulles : on relie les boutons directement
     MAP.on('popupopen', (e) => {
       e.popup.getElement().querySelectorAll('button[data-act]').forEach((el) => el.addEventListener('click', (ev) => {
         ev.preventDefault();
+        if (el.disabled) return;
+        el.disabled = true;
         Promise.resolve(ACTIONS[el.dataset.act](el, ev)).catch((err) => { console.error(err); toast('Erreur : enregistrement impossible'); });
       }));
     });
+    MAP.on('zoomend', drawMarkers);
+    drawStreets(sid);
     drawMarkers();
     const fit = () => {
       if (!MAP) return;
       MAP.invalidateSize();
-      const b = s ? BAN.get(sid) : null;
-      const pts = b ? Object.values(b.pos) : [];
-      if (pts.length) MAP.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 18 });
+      if (s) {
+        const g = GEO.streets[sid];
+        const b = BAN.get(sid);
+        const pts = (g ? [].concat.apply([], g) : []).concat(b ? Object.values(b.pos) : []);
+        if (pts.length) MAP.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 18 });
+      }
     };
     fit(); setTimeout(fit, 80);
+  }
+
+  function mapNote(extra) {
+    const note = $('#map-note'); if (!note || !MAP) return;
+    const off = LAYERS && LAYERS.tileErrors && LAYERS.tileErrors() >= 2;
+    note.textContent = (extra ? extra + ' ' : '') + (off
+      ? 'Plan détaillé indisponible ici (pas de connexion ou zone jamais consultée) : le tracé des rues reste affiché.'
+      : 'Rues colorées selon la date de votre dernier passage. Les zones du plan déjà consultées restent disponibles hors connexion.') +
+      (MAP.getZoom() < 17 ? ' Zoomez pour voir tous les numéros.' : '');
+  }
+
+  function streetPopup(sid) {
+    const s = S.streets.get(sid); const st = D.streetStats.get(sid); const rc = recency(st.last);
+    return '<div data-testid="map-street-popup"><div class="pop-num" style="font-size:17px">' + esc(s.name) + '</div>' +
+      '<p class="small" style="margin:4px 0"><b style="color:' + REC_COLORS[rc.cls] + '">● ' + esc(st.last ? 'Dernier passage : ' + fmtDateTime(st.last) : 'Jamais prospectée') + '</b></p>' +
+      '<p class="small muted">' + plural(st.addresses, 'adresse', 'adresses') + ' · ' + plural(st.prospects, 'prospect', 'prospects') + ' · ' + plural(st.flyers, 'flyer', 'flyers') + '</p>' +
+      '<div class="pop-actions"><button class="btn btn-dark" data-act="map-zoom-street" data-sid="' + esc(sid) + '" data-testid="map-street-zoom-button">Zoomer</button>' +
+      '<a class="btn btn-prospect" href="#/rue/' + encodeURIComponent(sid) + '" data-testid="map-street-open-button">Ouvrir</a></div></div>';
+  }
+
+  function drawStreets(selected) {
+    if (!MAP || !LAYERS) return;
+    LAYERS.streets.clearLayers();
+    S.streets.forEach((s) => {
+      const g = GEO.streets[s.id]; if (!g) return;
+      const st = D.streetStats.get(s.id); const rc = recency(st.last);
+      if (selected === s.id) L.polyline(g, { color: '#1e242b', weight: 13, opacity: 0.85, interactive: false, renderer: RENDERER }).addTo(LAYERS.streets);
+      L.polyline(g, { color: REC_COLORS[rc.cls], weight: st.last ? 7 : 5, opacity: st.last ? 0.95 : 0.8, lineCap: 'round', renderer: RENDERER })
+        .bindPopup(() => streetPopup(s.id), { maxWidth: 260 }).addTo(LAYERS.streets);
+    });
   }
 
   function popupHtml(sid, number, a, k) {
@@ -849,7 +904,7 @@
     const who = ps.map((p) => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean).join(', ');
     return '<div data-testid="map-popup"><div class="pop-num">' + esc(number) + '</div><div class="pop-street">' + esc(s ? s.name : '') + '</div>' +
       '<span class="badge st-' + k + '">' + esc(STATUS_LABEL[k]) + '</span>' +
-      (vs[0] ? '<p class="small mt" style="margin-top:6px">Dernier passage : ' + esc(fmtDateTime(vs[0].date)) + '</p>' : '') +
+      (vs[0] ? '<p class="small" style="margin-top:6px">Dernier passage : ' + esc(fmtDateTime(vs[0].date)) + '</p>' : '') +
       (who ? '<p class="small"><b>' + esc(who) + '</b></p>' : '') +
       '<div class="pop-actions">' +
       (k === 'pi' ? '' : '<button class="btn btn-bal" data-act="map-quick" data-v="bal" data-aid="' + esc(aid) + '" data-testid="map-popup-bal-button">BaL</button><button class="btn btn-absent" data-act="map-quick" data-v="absent" data-aid="' + esc(aid) + '" data-testid="map-popup-absent-button">Absent</button>') +
@@ -857,29 +912,27 @@
   }
 
   function drawMarkers() {
-    if (!MAP || !MARKERS) return;
-    MARKERS.clearLayers();
-    const f = UI.mapFilter;
-    let shown = 0, noPos = 0;
+    if (!MAP || !LAYERS) return;
+    LAYERS.dots.clearLayers();
+    const f = UI.mapFilter, z = MAP.getZoom();
+    const showUntracked = z >= 17 && (f === 'all' || f === 'none');
+    let shown = 0;
     const add = (sid, number, a, k) => {
-      const p = posOf(sid, number);
-      if (!p) { if (a) noPos++; return; }
+      const p = posOf(sid, number); if (!p) return;
       if (f !== 'all' && f !== k) return;
       const tracked = k !== 'none';
       L.circleMarker(p, {
-        radius: tracked ? 9 : 4, color: tracked ? '#ffffff' : '#64748b', weight: tracked ? 2 : 1,
-        fillColor: MAP_COLORS[k], fillOpacity: tracked ? 0.95 : 0.35, opacity: tracked ? 1 : 0.6
-      }).bindPopup(() => popupHtml(sid, number, a, k), { maxWidth: 260 }).addTo(MARKERS);
+        radius: tracked ? (z >= 17 ? 9 : 6) : 5, color: tracked ? '#ffffff' : '#475569', weight: tracked ? 2 : 1,
+        fillColor: MAP_COLORS[k], fillOpacity: tracked ? 0.95 : 0.5, renderer: RENDERER
+      }).bindPopup(() => popupHtml(sid, number, a, k), { maxWidth: 260 }).addTo(LAYERS.dots);
       shown++;
     };
-    BAN.forEach((b) => {
-      b.numbers.forEach((n) => { if (!S.addresses.has(b.id + '|' + n)) add(b.id, n, null, 'none'); });
-    });
+    if (showUntracked || f === 'none') {
+      if (f === 'none' && z < 17) { /* trop de points : on attend le zoom */ }
+      else BAN.forEach((b) => b.numbers.forEach((n) => { if (!S.addresses.has(b.id + '|' + n)) add(b.id, n, null, 'none'); }));
+    }
     S.addresses.forEach((a) => add(a.streetId, a.number, a, D.status.get(a.id)));
-    const note = $('#map-note');
-    if (note) note.textContent = shown + ' adresse' + (shown > 1 ? 's' : '') + ' affichée' + (shown > 1 ? 's' : '') + '. ' +
-      (noPos ? noPos + ' adresse(s) sans position connue (numéro absent de la Base Adresse Nationale). ' : '') +
-      'Le plan s’affiche avec une connexion ; les zones déjà consultées restent visibles hors connexion.';
+    mapNote(shown + ' maison' + (shown > 1 ? 's' : '') + ' affichée' + (shown > 1 ? 's' : '') + '.');
   }
 
   function locateMe() {
@@ -893,6 +946,66 @@
       ME = L.circleMarker(ll, { radius: 10, color: '#ffffff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(MAP);
       MAP.setView(ll, Math.max(MAP.getZoom(), 17));
     }, () => toast('Position refusée : autorisez la localisation dans Réglages > Safari'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  }
+
+  /* ================= Écran : Prospects & adresses ================= */
+  function renderProspects() {
+    const nP = S.prospects.size, nA = S.addresses.size;
+    const filters = [['all', 'Tous', ''], ['prospect', 'Prospects', 'st-prospect'], ['bal', 'BaL', 'st-bal'], ['absent', 'Absents', 'st-absent'], ['pi', 'PI', 'st-pi']];
+    $('#view').innerHTML =
+      '<header class="topbar"><p class="eyebrow">Toute la prospection</p><h1>Prospects & adresses</h1>' +
+      '<div class="seg mt" role="tablist">' +
+      '<button class="seg-btn' + (UI.plTab === 'prospects' ? ' on' : '') + '" data-act="pl-tab" data-v="prospects" data-testid="pl-tab-prospects">Prospects <b>' + nP + '</b></button>' +
+      '<button class="seg-btn' + (UI.plTab === 'addresses' ? ' on' : '') + '" data-act="pl-tab" data-v="addresses" data-testid="pl-tab-addresses">Adresses <b>' + nA + '</b></button></div>' +
+      '<div class="search">' + ICON.search + '<input id="pl-search" class="input" type="search" placeholder="Nom, téléphone, rue, numéro…" autocomplete="off" autocorrect="off" spellcheck="false" value="' + esc(UI.plSearch) + '" data-testid="pl-search-input"></div>' +
+      '<div class="chips" role="group" aria-label="Filtrer par statut">' +
+      filters.map((f) => '<button class="chip' + (UI.plFilter === f[0] ? ' on' : '') + '" data-act="pl-filter" data-v="' + f[0] + '" data-testid="pl-filter-' + f[0] + '">' + (f[2] ? '<span class="dot ' + f[2] + '"></span>' : '') + f[1] + '</button>').join('') +
+      '</div></header>' +
+      '<p class="sub mt" id="pl-count" data-testid="pl-count"></p><div id="pl-list" class="list" data-testid="pl-list"></div>';
+    renderProspectList();
+  }
+
+  function renderProspectList() {
+    const q = norm(UI.plSearch), f = UI.plFilter;
+    const streetName = (sid) => { const s = S.streets.get(sid); return s ? s.name : ''; };
+    let html = '', n = 0;
+    if (UI.plTab === 'prospects') {
+      const list = Array.from(S.prospects.values()).filter((p) => {
+        const k = D.status.get(p.addressId) || 'none';
+        if (f !== 'all' && k !== f) return false;
+        if (q && norm([p.nom, p.prenom, p.tel, p.email, p.description, p.number, streetName(p.streetId)].join(' ')).indexOf(q) === -1 && (p.tel || '').replace(/\s/g, '').indexOf(UI.plSearch.replace(/\s/g, '')) === -1) return false;
+        return true;
+      }).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      n = list.length;
+      html = list.map((p) => {
+        const k = D.status.get(p.addressId) || 'none';
+        return '<a class="row-card" href="#/adresse/' + encAid(p.addressId) + '" data-testid="pl-prospect-row">' +
+          '<div class="card-row"><span class="rc-title">' + esc([p.prenom, p.nom].filter(Boolean).join(' ') || 'Prospect sans nom') + '</span><span class="badge st-' + k + '">' + esc(STATUS_SHORT[k]) + '</span></div>' +
+          '<div class="rc-sub">' + esc(p.number + ' ' + streetName(p.streetId)) + '</div>' +
+          ((p.tel || p.email) ? '<div class="rc-sub">' + esc([p.tel, p.email].filter(Boolean).join(' · ')) + '</div>' : '') +
+          (p.description ? '<div class="rc-desc">' + esc(p.description) + '</div>' : '') +
+          '<div class="rc-date">Rencontré le ' + esc(fmtDate(p.createdAt)) + (p.sheetSentAt ? ' · ✓ Google Sheets' : '') + '</div></a>';
+      }).join('');
+    } else {
+      const list = Array.from(S.addresses.values()).map((a) => {
+        const vs = D.visitsByAddr.get(a.id) || []; const ps = D.prospectsByAddr.get(a.id) || [];
+        return { a, k: D.status.get(a.id), vs, ps, last: vs[0] ? vs[0].date : a.createdAt };
+      }).filter((x) => {
+        if (f !== 'all' && x.k !== f) return false;
+        if (q && norm([x.a.number, streetName(x.a.streetId)].concat(x.ps.map((p) => [p.nom, p.prenom, p.tel, p.email].join(' '))).join(' ')).indexOf(q) === -1) return false;
+        return true;
+      }).sort((x, y) => y.last.localeCompare(x.last));
+      n = list.length;
+      html = list.map((x) => {
+        const who = x.ps.map((p) => [p.prenom, p.nom].filter(Boolean).join(' ')).filter(Boolean).join(', ');
+        return '<a class="row-card st-' + x.k + '" href="#/adresse/' + encAid(x.a.id) + '" data-testid="pl-address-row">' +
+          '<div class="card-row"><span class="rc-title">' + esc(x.a.number + ' ' + streetName(x.a.streetId)) + '</span><span class="badge st-' + x.k + '">' + esc(STATUS_SHORT[x.k]) + '</span></div>' +
+          (who ? '<div class="rc-sub">' + esc(who) + '</div>' : '') +
+          '<div class="rc-date">Dernier passage : ' + esc(x.vs[0] ? fmtDateTime(x.vs[0].date) : '—') + ' · ' + plural(x.vs.length, 'passage', 'passages') + '</div></a>';
+      }).join('');
+    }
+    $('#pl-count').textContent = UI.plTab === 'prospects' ? plural(n, 'prospect', 'prospects') : plural(n, 'adresse', 'adresses');
+    $('#pl-list').innerHTML = html || '<div class="empty" data-testid="pl-empty"><b>Aucun résultat</b>' + (S.addresses.size ? 'Modifiez la recherche ou le filtre.' : 'Enregistrez vos premiers passages depuis une rue.') + '</div>';
   }
 
   /* ================= Google Sheets (lien personnel Apps Script) ================= */
@@ -1085,11 +1198,17 @@
     'export-json': () => exportJSON(),
     'map-filter': (el) => { UI.mapFilter = el.dataset.v; document.querySelectorAll('[data-act="map-filter"]').forEach((c) => c.classList.toggle('on', c === el)); drawMarkers(); },
     'map-locate': () => locateMe(),
+    'map-zoom-street': (el) => {
+      const g = GEO.streets[el.dataset.sid]; if (!MAP || !g) return;
+      MAP.closePopup(); MAP.fitBounds(L.latLngBounds([].concat.apply([], g)), { padding: [24, 24], maxZoom: 18 });
+    },
+    'pl-tab': (el) => { UI.plTab = el.dataset.v; rerender(); },
+    'pl-filter': (el) => { UI.plFilter = el.dataset.v; document.querySelectorAll('[data-act="pl-filter"]').forEach((c) => c.classList.toggle('on', c === el)); renderProspectList(); },
     'map-quick': async (el) => {
       const aid = el.dataset.aid; const i = aid.indexOf('|');
       const v = await addVisit(aid.slice(0, i), aid.slice(i + 1), el.dataset.v);
       if (MAP) MAP.closePopup();
-      drawMarkers(); toast(TYPES[v.type].short + ' enregistré · n° ' + v.number + ' · ' + fmtTime(v.date));
+      drawStreets(); drawMarkers(); toast(TYPES[v.type].short + ' enregistré · n° ' + v.number + ' · ' + fmtTime(v.date));
     },
     'sheets-save-url': () => saveSheetsUrl(),
     'sheets-test': () => testSheets(),
@@ -1106,18 +1225,26 @@
     'wipe': () => wipe()
   };
 
+  // Anti double appui : une action d'enregistrement à la fois
+  const SAVE_ACTS = /^(save-|quick$|map-quick$|sheets-send$)/;
+  let BUSY = false;
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el) return;
     const fn = ACTIONS[el.dataset.act];
     if (!fn) return;
     if (el.dataset.act !== 'overlay' && el.dataset.act !== 'nav-street') e.preventDefault();
-    Promise.resolve(fn(el, e)).catch((err) => { console.error(err); toast('Erreur : ' + (err && err.message ? err.message : 'enregistrement impossible')); });
+    const guarded = SAVE_ACTS.test(el.dataset.act);
+    if (guarded) { if (BUSY) return; BUSY = true; }
+    Promise.resolve(fn(el, e))
+      .catch((err) => { console.error(err); toast('Erreur : ' + (err && err.message ? err.message : 'enregistrement impossible')); })
+      .finally(() => { if (guarded) BUSY = false; });
   });
 
   document.addEventListener('input', (e) => {
     if (e.target.id === 'street-search') { UI.search = e.target.value; renderStreetList(); }
     else if (e.target.id === 'num-input') updatePicker();
+    else if (e.target.id === 'pl-search') { UI.plSearch = e.target.value; renderProspectList(); }
   });
 
   document.addEventListener('change', async (e) => {
@@ -1153,7 +1280,8 @@
     render();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
     if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => navigator.serviceWorker.register('service-worker.js').catch((e) => console.warn('SW', e)));
+      const reg = () => navigator.serviceWorker.register('service-worker.js').catch((e) => console.warn('SW', e));
+      if (document.readyState === 'complete') reg(); else window.addEventListener('load', reg);
     }
   }
   init();

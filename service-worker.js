@@ -1,31 +1,38 @@
 /* Service Worker - Prospection Lesquin
    Met en cache toute l'application pour un fonctionnement 100 % hors connexion.
    Pour publier une mise à jour : modifier les fichiers puis incrémenter CACHE_VERSION. */
-const CACHE_VERSION = 'prospection-lesquin-v1.1.0';
+const CACHE_VERSION = 'prospection-lesquin-v1.2.1';
 const TILE_CACHE = 'prospection-lesquin-tuiles';
 const TILE_HOST = 'tile.openstreetmap.org';
+const CORE = ['index.html', 'styles.css', 'app.js', 'db.js', 'streets.js', 'geo.js', 'leaflet.js', 'leaflet.css'];
 const ASSETS = [
   'index.html',
   'styles.css',
   'app.js',
   'db.js',
   'streets.js',
+  'geo.js',
   'manifest.json',
-  'vendor/leaflet.js',
-  'vendor/leaflet.css',
+  'leaflet.js',
+  'leaflet.css',
   'google-apps-script.gs',
-  'fonts/plus-jakarta-sans-latin-wght-normal.woff2',
-  'fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2',
-  'icons/apple-touch-icon.png',
-  'icons/icon-192.png',
-  'icons/icon-512.png',
-  'icons/favicon-32.png'
+  'plus-jakarta-sans-latin-wght-normal.woff2',
+  'plus-jakarta-sans-latin-ext-wght-normal.woff2',
+  'apple-touch-icon.png',
+  'icon-192.png',
+  'icon-512.png',
+  'favicon-32.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      .then((cache) => cache.addAll(ASSETS.map((a) => new Request(a, { cache: 'reload' }))))
+      // Fichiers indispensables : s'ils échouent, la mise à jour est annulée et l'ancienne version reste active.
+      // Fichiers secondaires (police, icônes…) : un échec ne bloque pas l'installation.
+      .then((cache) => Promise.all(ASSETS.map((a) => {
+        const p = cache.add(new Request(a, { cache: 'reload' }));
+        return CORE.includes(a) ? p : p.catch(() => console.warn('Fichier manquant :', a));
+      })))
       .then(() => self.skipWaiting())
   );
 });
